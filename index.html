@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Movie Ranker</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#531cb3;color:#fff;min-height:100vh;display:flex;justify-content:center;padding:20px}
+.container{width:100%;max-width:500px}
+h1{text-align:center;font-size:1.8rem;margin-bottom:24px;color:#dba8ac;letter-spacing:1px}
+.card{background:#944bbb;border-radius:12px;padding:24px;margin-bottom:24px}
+label{display:block;font-size:.85rem;margin-bottom:6px;color:#cc92c2;font-weight:600}
+input[type=text]{width:100%;padding:10px 14px;border:2px solid #aa7bc3;border-radius:8px;background:rgba(170,123,195,.15);color:#fff;font-size:1rem;outline:none;margin-bottom:16px;transition:border-color .2s}
+input[type=text]::placeholder{color:rgba(204,146,194,.5)}
+input[type=text]:focus{border-color:#cc92c2}
+.stars{display:flex;gap:8px;margin-bottom:20px;cursor:pointer}
+.star{width:36px;height:36px;transition:transform .15s,fill .2s}
+.star svg{width:100%;height:100%}
+.star svg path{fill:#aa7bc3;transition:fill .2s}
+.star:hover{transform:scale(1.2)}
+.star.active svg path,.star.hover svg path{fill:#cc92c2}
+.btn{width:100%;padding:12px;border:none;border-radius:8px;background:#cc92c2;color:#531cb3;font-size:1rem;font-weight:700;cursor:pointer;transition:background .2s}
+.btn:hover{background:#dba8ac}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.list-title{font-size:1.1rem;margin-bottom:12px;color:#cc92c2;font-weight:600}
+.ranking-list{display:flex;flex-direction:column;gap:10px}
+.ranking-item{background:#dba8ac;border-radius:10px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;color:#531cb3}
+.ranking-info{flex:1}
+.ranking-movie{font-size:1.05rem;font-weight:700}
+.ranking-meta{font-size:.8rem;margin-top:3px;color:#944bbb}
+.ranking-stars{display:flex;gap:2px;flex-shrink:0;margin-left:12px}
+.ranking-stars svg{width:20px;height:20px}
+.ranking-stars svg path{fill:#944bbb}
+.ranking-stars svg path.empty{fill:rgba(148,75,187,.25)}
+.empty-state{text-align:center;color:#aa7bc3;padding:20px;font-style:italic}
+@media(max-width:480px){h1{font-size:1.4rem}.card{padding:16px}.star{width:30px;height:30px}.ranking-item{flex-direction:column;align-items:flex-start;gap:6px}.ranking-stars{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Movie Ranker</h1>
+  <div class="card">
+    <label for="name">Your Name</label>
+    <input type="text" id="name" placeholder="Your name">
+    <label for="movie">Movie</label>
+    <input type="text" id="movie" placeholder="Movie name">
+    <label>Rating</label>
+    <div class="stars" id="stars"></div>
+    <button class="btn" id="addBtn" disabled>Add</button>
+  </div>
+  <div class="list-title">Your Rankings</div>
+  <div class="ranking-list" id="rankingList"></div>
+</div>
+<script>
+const STORAGE_KEY='movieRanker';
+let selectedRating=0;
+const starsEl=document.getElementById('stars');
+const addBtn=document.getElementById('addBtn');
+const nameInput=document.getElementById('name');
+const movieInput=document.getElementById('movie');
+const listEl=document.getElementById('rankingList');
+
+function starPath(){return '<svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'}
+
+function renderStars(){
+  starsEl.innerHTML='';
+  for(let i=1;i<=5;i++){
+    const s=document.createElement('div');
+    s.className='star'+(i<=selectedRating?' active':'');
+    s.innerHTML=starPath();
+    s.addEventListener('mouseenter',()=>highlightStars(i));
+    s.addEventListener('mouseleave',()=>highlightStars(0));
+    s.addEventListener('click',()=>{selectedRating=i;renderStars();updateBtn()});
+    starsEl.appendChild(s);
+  }
+}
+
+function highlightStars(n){
+  const stars=starsEl.querySelectorAll('.star');
+  stars.forEach((s,i)=>{s.classList.toggle('hover',i<n)});
+}
+
+function updateBtn(){
+  addBtn.disabled=!(nameInput.value.trim()&&movieInput.value.trim()&&selectedRating>0);
+}
+
+function getData(){
+  try{return JSON.parse(localStorage.getItem(STORAGE_KEY))||[]}catch{return[]}
+}
+
+function saveData(data){
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+}
+
+function formatDate(d){
+  const date=new Date(d);
+  return String(date.getDate()).padStart(2,'0')+'/'+String(date.getMonth()+1).padStart(2,'0')+'/'+date.getFullYear();
+}
+
+function renderList(){
+  const data=getData();
+  if(!data.length){listEl.innerHTML='<div class="empty-state">No movies ranked yet</div>';return}
+  listEl.innerHTML='';
+  data.forEach(item=>{
+    const el=document.createElement('div');
+    el.className='ranking-item';
+    let starsHtml='';
+    for(let i=1;i<=5;i++){
+      starsHtml+=`<svg viewBox="0 0 24 24"><path ${i<=item.rating?'':'class="empty"'} d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+    }
+    el.innerHTML=`
+      <div class="ranking-info">
+        <div class="ranking-movie">${escHtml(item.movie)}</div>
+        <div class="ranking-meta">${escHtml(item.name)} &middot; ${formatDate(item.date)}</div>
+      </div>
+      <div class="ranking-stars">${starsHtml}</div>
+    `;
+    listEl.appendChild(el);
+  });
+}
+
+function escHtml(s){
+  const d=document.createElement('div');
+  d.textContent=s;
+  return d.innerHTML;
+}
+
+addBtn.addEventListener('click',()=>{
+  const data=getData();
+  data.unshift({name:nameInput.value.trim(),movie:movieInput.value.trim(),rating:selectedRating,date:new Date().toISOString()});
+  saveData(data);
+  nameInput.value='';movieInput.value='';selectedRating=0;
+  renderStars();updateBtn();renderList();
+});
+
+nameInput.addEventListener('input',updateBtn);
+movieInput.addEventListener('input',updateBtn);
+
+renderStars();
+renderList();
+</script>
+</body>
+</html>
